@@ -1,42 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import DataTable from "../../../shared/components/DataTable";
 import SearchBar from "../../../shared/components/SearchBar";
 import ConfirmDialog from "../../../shared/components/ConfirmDialog";
-
-const initialTeam = [
-  {
-    id: 1,
-    name: "Ali Khan",
-    email: "alik@snag.com",
-    role: "Manager",
-    lastActive: "2025-06-30",
-    status: "deactivated",
-  },
-  {
-    id: 2,
-    name: "Sarah Altaf",
-    email: "sarah@snag.com",
-    role: "Staff",
-    lastActive: "2025-01-01",
-    status: "active",
-  },
-  {
-    id: 3,
-    name: "Khizar Azeem",
-    email: "khizar@snag.com",
-    role: "Staff",
-    lastActive: "2025-02-15",
-    status: "active",
-  },
-  {
-    id: 4,
-    name: "Iqbal Afridi",
-    email: "iqbal@snag.com",
-    role: "Staff",
-    lastActive: "2025-03-10",
-    status: "active",
-  },
-];
+import http from "../../../data/admin/http.js";
+import useDebounce from "../../../shared/hooks/useDebounce.js";
 
 export default function AdminControls() {
   const [email, setEmail] = useState("rajahazaifa@gmail.com");
@@ -45,63 +12,68 @@ export default function AdminControls() {
   const [payoutSchedule, setPayoutSchedule] = useState("Monthly");
   const [supportEmail, setSupportEmail] = useState("support@snagapp.com");
 
-  const [team, setTeam] = useState(initialTeam);
+  // Team & Roles — real data
+  const [team, setTeam] = useState([]);
+  const [teamBusy, setTeamBusy] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const debQuery = useDebounce(query, 300);
+
   const [selected, setSelected] = useState(null);
   const [confirmType, setConfirmType] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newName, setNewName] = useState("");
+  const [newFirstName, setNewFirstName] = useState("");
+  const [newLastName, setNewLastName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newRole, setNewRole] = useState("Staff");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState("admin");
+  const [addBusy, setAddBusy] = useState(false);
+
+  async function loadTeam() {
+    setTeamBusy(true);
+    try {
+      const res = await http.get("/admin/users", { params: { role: "admin", limit: 100, q: debQuery } });
+      setTeam(res.items ?? []);
+    } catch { setTeam([]); }
+    finally { setTeamBusy(false); }
+  }
+
+  useEffect(() => { loadTeam(); }, [debQuery]);
 
   const filtered = team.filter((t) => {
-    if (
-      query &&
-      !`${t.name} ${t.email}`.toLowerCase().includes(query.toLowerCase())
-    )
-      return false;
     if (statusFilter && t.status !== statusFilter) return false;
     return true;
   });
 
-  const onConfirmAction = () => {
+  const onConfirmAction = async () => {
     if (!selected) return setShowConfirm(false);
-    if (confirmType === "delete")
-      setTeam((s) => s.filter((x) => x.id !== selected.id));
-    if (confirmType === "deactivate")
-      setTeam((s) =>
-        s.map((x) =>
-          x.id === selected.id ? { ...x, status: "deactivated" } : x
-        )
-      );
-    if (confirmType === "activate")
-      setTeam((s) =>
-        s.map((x) => (x.id === selected.id ? { ...x, status: "active" } : x))
-      );
+    try {
+      if (confirmType === "delete") await http.delete(`/admin/users/${selected.id}`);
+      if (confirmType === "deactivate") await http.patch(`/admin/users/${selected.id}/suspend`);
+      if (confirmType === "activate") await http.patch(`/admin/users/${selected.id}/activate`);
+      await loadTeam();
+    } catch { /* ignore */ }
     setSelected(null);
     setShowConfirm(false);
   };
 
-  const handleAddUser = () => {
-    const name = newName.trim();
-    const mail = newEmail.trim();
-    if (!name || !mail) return alert("Please provide name and email");
-    const nextId = team.length ? Math.max(...team.map((t) => t.id)) + 1 : 1;
-    const entry = {
-      id: nextId,
-      name,
-      email: mail,
-      role: newRole || "Staff",
-      lastActive: new Date().toISOString().slice(0, 10),
-      status: "active",
-    };
-    setTeam((s) => [entry, ...s]);
-    setNewName("");
-    setNewEmail("");
-    setNewRole("Staff");
-    setShowAddUser(false);
+  const handleAddUser = async () => {
+    if (!newFirstName.trim() || !newEmail.trim() || !newPassword.trim()) return alert("Please fill required fields");
+    setAddBusy(true);
+    try {
+      await http.post("/admin/users", {
+        firstName: newFirstName.trim(),
+        lastName: newLastName.trim(),
+        email: newEmail.trim(),
+        password: newPassword,
+        role: newRole,
+      });
+      setNewFirstName(""); setNewLastName(""); setNewEmail(""); setNewPassword(""); setNewRole("admin");
+      setShowAddUser(false);
+      await loadTeam();
+    } catch (e) { alert(e?.message || "Failed to add user"); }
+    finally { setAddBusy(false); }
   };
 
   return (
@@ -196,48 +168,33 @@ export default function AdminControls() {
             <h4 className="font-semibold mb-2">Add User</h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
               <div>
-                <label className="text-sm block mb-1">Name</label>
-                <input
-                  className="input w-full"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                />
+                <label className="text-sm block mb-1">First Name</label>
+                <input className="input w-full" value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-sm block mb-1">Last Name</label>
+                <input className="input w-full" value={newLastName} onChange={(e) => setNewLastName(e.target.value)} />
               </div>
               <div>
                 <label className="text-sm block mb-1">Email</label>
-                <input
-                  className="input w-full"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                />
+                <input className="input w-full" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-sm block mb-1">Password</label>
+                <input type="password" className="input w-full" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
               </div>
               <div>
                 <label className="text-sm block mb-1">Role</label>
-                <select
-                  className="input w-full"
-                  value={newRole}
-                  onChange={(e) => setNewRole(e.target.value)}
-                >
-                  <option>Staff</option>
-                  <option>Manager</option>
-                  <option>Admin</option>
+                <select className="input w-full" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+                  <option value="admin">Admin</option>
+                  <option value="merchant">Merchant</option>
+                  <option value="client">Client</option>
+                  <option value="retailer">Retailer</option>
                 </select>
               </div>
               <div className="md:col-span-3 flex gap-2 justify-end mt-2">
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setShowAddUser(false);
-                    setNewName("");
-                    setNewEmail("");
-                    setNewRole("Staff");
-                  }}
-                >
-                  Cancel
-                </button>
-                <button className="btn btn-primary" onClick={handleAddUser}>
-                  Add
-                </button>
+                <button className="btn" onClick={() => { setShowAddUser(false); setNewFirstName(""); setNewLastName(""); setNewEmail(""); setNewPassword(""); setNewRole("admin"); }}>Cancel</button>
+                <button className="btn btn-primary" onClick={handleAddUser} disabled={addBusy}>{addBusy ? "Adding…" : "Add"}</button>
               </div>
             </div>
           </div>
@@ -248,7 +205,11 @@ export default function AdminControls() {
             { key: "name", header: "Name" },
             { key: "email", header: "Email" },
             { key: "role", header: "Role" },
-            { key: "lastActive", header: "Last Active" },
+            {
+              key: "lastActive",
+              header: "Last Active",
+              render: (r) => r.lastActive ? new Date(r.lastActive).toLocaleDateString() : "—",
+            },
             {
               key: "status",
               header: "Status",
@@ -261,9 +222,7 @@ export default function AdminControls() {
                   }`}
                   onClick={() => {
                     setSelected(r);
-                    setConfirmType(
-                      r.status === "active" ? "deactivate" : "activate"
-                    );
+                    setConfirmType(r.status === "active" ? "deactivate" : "activate");
                     setShowConfirm(true);
                   }}
                 >
@@ -277,26 +236,16 @@ export default function AdminControls() {
               render: (r) => (
                 <button
                   className="text-red-600"
-                  onClick={() => {
-                    setSelected(r);
-                    setConfirmType("delete");
-                    setShowConfirm(true);
-                  }}
+                  onClick={() => { setSelected(r); setConfirmType("delete"); setShowConfirm(true); }}
                 >
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M3 6h18"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                    <path d="M3 6h18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
               ),
             },
           ]}
-          rows={filtered}
+          rows={teamBusy ? [] : filtered}
         />
       </div>
 
