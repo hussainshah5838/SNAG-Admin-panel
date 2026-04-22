@@ -157,45 +157,19 @@ export default function Login() {
               {busy ? "Signing in…" : "Login"}
             </button>
 
+            {/* Google sign-in — commented out until OAuth is implemented
             <div className="flex items-center gap-3">
               <div className="flex-1 h-px bg-gray-200" />
               <div className="text-xs muted">OR</div>
               <div className="flex-1 h-px bg-gray-200" />
             </div>
-
             <button
               type="button"
               className="btn w-full justify-center border border-gray-200 bg-white text-sm text-black!"
             >
-              <span className="mr-2 inline-flex items-center" aria-hidden>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 533.5 544.3"
-                  className="h-4 w-4"
-                  width="18"
-                  height="18"
-                  aria-hidden
-                >
-                  <path
-                    fill="#4285F4"
-                    d="M533.5 278.4c0-18.5-1.5-36.3-4.4-53.6H272v101.4h147.4c-6.3 34.5-25 63.7-53.3 83.3v69.1h86.2c50.3-46.3 81.2-114.7 81.2-200.2z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M272 544.3c72.6 0 133.6-24 178.2-65.3l-86.2-69.1c-24 16.1-54.7 25.6-92 25.6-70.7 0-130.6-47.7-152-111.6H31.1v69.9C75.7 487.8 167 544.3 272 544.3z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M120 328.5c-10.6-31.9-10.6-66.1 0-98l-88.9-69.9C4 200.4 0 239.8 0 272s4 71.6 31.1 111.4l88.9-69.9z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M272 107.7c39.5 0 75 13.6 103 40.2l77.6-77.6C405.6 24.4 347.4 0 272 0 167 0 75.7 56.5 31.1 142.1l88.9 69.9C141.4 155.4 201.3 107.7 272 107.7z"
-                  />
-                </svg>
-              </span>
               <span>Sign in with Google</span>
             </button>
+            */}
 
             <div className="text-center text-xs muted mt-2">
               Facing any issues?{" "}

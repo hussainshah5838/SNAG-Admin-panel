@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, Navigate } from "react-router-dom";
 import { Header } from "../shell";
 import LeftSidebar from "../shell/LeftSidebar";
+import { getAuth } from "../auth/api/auth.service";
+import { PATHS } from "../routes/paths";
 
 export default function AdminLayout() {
+  const auth = getAuth();
+
+  // Not logged in → login page
+  if (!auth?.accessToken) return <Navigate to={PATHS.LOGIN} replace />;
+
+  // Logged in but not admin → login page
+  if (auth?.user?.role !== "admin") return <Navigate to={PATHS.LOGIN} replace />;
+
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);

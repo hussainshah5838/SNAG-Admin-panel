@@ -83,7 +83,7 @@ export default function UsersList() {
         page={page}
         pageSize={10}
         total={data.total}
-        onPageChange={setPage}
+        onPage={setPage}
       />
 
       {open && (
@@ -97,15 +97,16 @@ export default function UsersList() {
 
       {confirm && (
         <ConfirmDialog
+          open={!!confirm}
           title="Delete user?"
-          body={`This will permanently remove ${confirm.name}.`}
+          message={`This will permanently remove ${confirm.name}.`}
           confirmText="Delete"
-          onCancel={() => setConfirm(null)}
+          variant="danger"
+          onClose={() => setConfirm(null)}
           onConfirm={async () => {
-            await deleteUser(confirm.id);
+            await deleteUser(confirm._id ?? confirm.id);
             setConfirm(null);
-            setPage(1);
-            setQ((v) => v);
+            fetchData({ q: debounced, pg: page });
           }}
         />
       )}
